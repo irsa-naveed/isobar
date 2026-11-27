@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Isobar · Live weather and storm desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0B1120;--slate:#172033;--royal:#1D4ED8;--cyan:#38BDF8;--ice:#F8FAFC;--mute:rgba(248,250,252,.62);--rule:rgba(248,250,252,.14);
+--disp:'Big Shoulders Display','Arial Narrow',sans-serif;--body:'Hanken Grotesk',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--navy);color:var(--ice);font:400 16px/1.55 var(--body);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+.veil{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(120% 90% at 20% 30%,rgba(11,17,32,.78),rgba(11,17,32,.25) 60%,rgba(11,17,32,.6))}
+#flash{position:fixed;inset:0;z-index:2;background:var(--ice);opacity:0;pointer-events:none}
+#flash.go{animation:flash .9s ease-out}
+@keyframes flash{0%{opacity:0}6%{opacity:.16}12%{opacity:.02}20%{opacity:.11}100%{opacity:0}}
+.wrap{position:relative;z-index:3;max-width:1440px;margin:0 auto;padding:0 clamp(18px,4vw,56px) 80px}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:2px}
+button{font:inherit;color:inherit;cursor:pointer}
+
+header{display:flex;justify-content:space-between;align-items:center;padding:22px 0;border-bottom:1px solid var(--rule);gap:16px}
+.mark{font:900 30px/1 var(--disp);letter-spacing:.01em;display:flex;align-items:center;gap:10px}
+.mark svg{width:30px;height:30px}
+.live{display:flex;gap:18px;align-items:center;font-size:14px;color:var(--mute);flex-wrap:wrap;justify-content:flex-end}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);display:inline-block;margin-right:8px;animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(56,189,248,.7)}100%{box-shadow:0 0 0 12px rgba(56,189,248,0)}}
+
+.stage{display:grid;grid-template-columns:repeat(12,1fr);column-gap:32px;margin-top:clamp(24px,5vh,56px)}
+.bulletin{grid-column:1/8}
+.baro{grid-column:9/13;padding-top:clamp(0px,9vh,110px)}
+
+/* city search */
+.find{position:relative;max-width:520px;display:flex;border-bottom:1px solid var(--ice);align-items:center;gap:6px}
+.find input{flex:1;background:none;border:0;color:var(--ice);font:500 18px var(--body);padding:12px 0;outline:0}
+.find input::placeholder{color:var(--mute)}
+.find:focus-within{border-color:var(--cyan)}
+.find button{background:none;border:0;padding:8px;color:var(--cyan);font-size:14px;font-weight:600}
+.find button:hover{color:var(--ice)}
+#sugg{position:absolute;top:100%;left:0;right:0;background:var(--slate);list-style:none;padding:6px 0;z-index:20;display:none;border:1px solid var(--rule)}
+#sugg.open{display:block;animation:drop .25s var(--ease)}
+#sugg li button{width:100%;text-align:left;background:none;border:0;padding:10px 14px;display:flex;justify-content:space-between;gap:12px}
+#sugg li button:hover,#sugg li button.sel{background:var(--royal)}
+#sugg small{color:var(--mute)}
+@keyframes drop{from{opacity:0;transform:translateY(-6px)}}
+
+h1.city{font:900 clamp(64px,13vw,210px)/.82 var(--disp);letter-spacing:-.01em;margin:clamp(18px,4vh,40px) 0 6px;display:flex;flex-wrap:wrap;overflow:hidden;padding-bottom:.06em}
+h1.city span{display:inline-block;transform:translateY(105%);animation:rise .9s var(--ease) forwards;animation-delay:calc(var(--i)*38ms)}
+@keyframes rise{to{transform:none}}
+.where{color:var(--mute);font-size:15px}
+.tempRow{display:flex;align-items:flex-start;gap:20px;margin-top:clamp(10px,3vh,30px);flex-wrap:wrap}
+.temp{font:800 clamp(88px,15vw,230px)/.8 var(--disp);color:var(--cyan);font-variant-numeric:tabular-nums}
+.temp sup{font-size:.34em;vertical-align:top;color:var(--ice);margin-left:.05em;position:relative;top:.1em}
+.cond{align-self:flex-end;padding-bottom:10px;max-width:300px}
+.cond b{display:block;font:700 clamp(28px,3.2vw,44px)/1 var(--disp);margin-bottom:6px}
+.cond span{color:var(--mute)}
+.vitals{display:flex;flex-wrap:wrap;margin-top:clamp(24px,5vh,48px);border-top:1px solid var(--rule)}
+.vitals div{padding:16px 28px 0 0;margin-right:28px;min-width:112px}
+.vitals div+div{border-left:1px solid var(--rule);padding-left:28px;margin-left:0}
+.vitals dt{font-size:13px;color:var(--mute)}
+.vitals dd{font:700 30px/1.1 var(--disp);font-variant-numeric:tabular-nums}
+.vitals dd small{font:500 13px var(--body);color:var(--mute);margin-left:3px}
+
+/* barometer */
+.baro h2,.sect h2{font:800 clamp(30px,3vw,44px)/1 var(--disp);margin-bottom:14px}
+.dial{width:100%;max-width:420px;display:block;overflow:visible}
+.dial .track{stroke:var(--slate);stroke-width:18;fill:none}
+.dial .fill{stroke:url(#g);stroke-width:18;fill:none;stroke-dasharray:0 500;transition:stroke-dasharray 1.8s var(--ease)}
+.dial .needle{transform-origin:150px 150px;transform:rotate(-90deg);transition:transform 2s cubic-bezier(.3,1.5,.5,1)}
+.dial text{fill:var(--mute);font:500 11px var(--body)}
+.score{font:900 clamp(64px,7vw,104px)/.85 var(--disp);margin-top:10px;position:relative;text-align:center;max-width:420px}
+.level{text-align:center;max-width:420px;font:700 26px var(--disp);color:var(--cyan);margin-bottom:18px}
+.facts{max-width:420px;font-size:14px}
+.facts div{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--rule)}
+.facts dt{color:var(--mute)}.facts dd{font-weight:600;font-variant-numeric:tabular-nums}
+
+/* ribbon */
+.ribbon{margin-top:clamp(40px,8vh,90px);position:relative}
+.ribbon .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.ribbon .head p{color:var(--mute);font-size:14px}
+#rib{width:100%;height:auto;display:block;overflow:visible}
+#rib .bar{fill:var(--cyan);transform-box:fill-box;transform-origin:bottom;transform:scaleY(0);animation:grow .8s var(--ease) forwards;animation-delay:var(--d)}
+#rib .bar.t{fill:var(--ice)}
+#rib .mm{fill:var(--royal);transform-box:fill-box;transform-origin:bottom;transform:scaleY(0);animation:grow .8s var(--ease) forwards;animation-delay:calc(var(--d) + 150ms)}
+#rib .gust{fill:none;stroke:var(--ice);stroke-width:1.5;stroke-dasharray:1200;stroke-dashoffset:1200;animation:draw 2s .3s var(--ease) forwards;opacity:.8}
+#rib text{fill:var(--mute);font:500 11px var(--body)}
+#rib .hit{fill:transparent}
+#rib .hit:hover{fill:rgba(248,250,252,.07)}
+@keyframes grow{to{transform:none}}@keyframes draw{to{stroke-dashoffset:0}}
+#tip{position:absolute;pointer-events:none;background:var(--ice);color:var(--navy);padding:8px 12px;font-size:13px;font-weight:500;opacity:0;transition:opacity .15s;z-index:5;white-space:nowrap}
+.legend{display:flex;gap:20px;font-size:13px;color:var(--mute);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle}
+
+/* desk */
+.sect{margin-top:clamp(70px,12vh,150px);display:grid;grid-template-columns:repeat(12,1fr);column-gap:32px;position:relative}
+.ask{grid-column:1/6}
+.out{grid-column:6/13}
+.ask p.lede{color:var(--mute);max-width:420px;margin-bottom:18px}
+textarea{width:100%;min-height:150px;background:var(--slate);border:1px solid var(--rule);border-left:3px solid var(--royal);color:var(--ice);font:500 20px/1.4 var(--body);padding:18px;resize:vertical;outline:0;transition:border-color .3s}
+textarea:focus{border-left-color:var(--cyan)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 20px}
+.chips button{background:none;border:1px solid var(--rule);padding:7px 14px;font-size:14px;color:var(--mute);transition:.25s}
+.chips button:hover{border-color:var(--cyan);color:var(--ice);transform:translateY(-2px)}
+.go{background:var(--royal);border:0;padding:16px 28px;font:700 22px var(--disp);letter-spacing:.02em;position:relative;overflow:hidden;transition:background .3s,transform .3s}
+.go:hover{background:var(--cyan);color:var(--navy)}
+.go:active{transform:scale(.97)}
+.go[disabled]{opacity:.6;cursor:progress}
+.prog{height:2px;background:var(--slate);margin-bottom:14px;overflow:hidden;opacity:0;transition:opacity .3s}
+.prog.on{opacity:1}
+.prog::after{content:"";display:block;height:100%;width:35%;background:linear-gradient(90deg,var(--royal),var(--cyan));animation:slide 1.1s infinite ease-in-out}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+#log{font:400 13px/1.55 var(--mono);max-height:300px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--royal) transparent}
+#log div{padding:7px 0 7px 18px;border-left:2px solid var(--rule);margin-left:4px;animation:in .45s var(--ease);position:relative}
+#log div::before{content:"";position:absolute;left:-6px;top:14px;width:10px;height:10px;border-radius:50%;background:var(--navy);border:2px solid var(--mute)}
+#log .tool{border-color:var(--cyan)}#log .tool::before{border-color:var(--cyan);background:var(--cyan)}
+#log .plan{border-color:var(--royal)}#log .plan::before{border-color:var(--royal);background:var(--royal)}
+#log b{font-weight:500;color:var(--ice)}#log span{color:var(--mute);display:block;word-break:break-word}
+#log .err{border-color:var(--ice);color:var(--ice)}
+@keyframes in{from{opacity:0;transform:translateX(-12px)}}
+.empty{color:var(--mute);font-size:15px;padding:6px 0}
+.paper{background:var(--ice);color:var(--navy);padding:clamp(22px,3vw,40px);margin-top:22px;clip-path:inset(0 0 100% 0);transition:clip-path 1.6s var(--ease);position:relative;box-shadow:8px 8px 0 var(--royal)}
+.paper.on{clip-path:inset(0 0 -20px -20px)}
+.paper h2.headline{font:900 clamp(34px,4vw,56px)/.95 var(--disp);color:var(--navy);margin-bottom:14px}
+.paper h3{font:800 24px var(--disp);color:var(--royal);margin:18px 0 4px}
+.paper p,.paper li{color:var(--slate);max-width:68ch;font-size:16px}
+.paper ul{padding-left:20px}
+.paper .foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:24px;padding-top:16px;border-top:1px solid rgba(23,32,51,.2);font-size:13px;color:#51607a}
+.dl{display:inline-flex;gap:10px;align-items:center;background:var(--navy);color:var(--ice);padding:12px 20px;font-weight:600;text-decoration:none;transition:.3s}
+.dl:hover{background:var(--royal);transform:translateY(-2px)}
+.dl svg{width:18px;height:18px;transition:transform .3s}.dl:hover svg{transform:translateY(3px)}
+
+.wire{margin-top:clamp(70px,12vh,150px)}
+.wire ol{list-style:none;padding:0;margin-top:10px}
+.wire li{display:grid;grid-template-columns:minmax(120px,1fr) 3fr auto auto;gap:20px;align-items:center;padding:16px 0;border-top:1px solid var(--rule);transition:padding .35s var(--ease),background .35s}
+.wire li:hover{padding-left:14px;background:linear-gradient(90deg,rgba(29,78,216,.28),transparent)}
+.wire .c{font:800 26px var(--disp)}
+.wire .h{color:var(--mute)}
+.wire .lv{font-size:14px;color:var(--cyan);white-space:nowrap}
+.wire a{color:var(--ice);font-weight:600;text-decoration:none;border-bottom:1px solid var(--cyan);padding-bottom:1px;white-space:nowrap}
+.wire a:hover{color:var(--cyan)}
+#toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,120px);background:var(--ice);color:var(--navy);padding:12px 20px;z-index:50;font-weight:500;transition:transform .5s var(--ease);max-width:90vw}
+#toast.on{transform:translate(-50%,0)}
+.skel{animation:sk 1.4s infinite}@keyframes sk{50%{opacity:.4}}
+
+@media(max-width:980px){
+ .stage,.sect{display:block}.baro{padding-top:48px}.ask{margin-bottom:40px}
+ .wire li{grid-template-columns:1fr auto;gap:6px 16px}.wire .h{grid-column:1/-1;order:3}
+ .vitals div{min-width:45%;margin-right:0}.vitals div+div{border-left:0;padding-left:0}
+ .vitals div:nth-child(even){border-left:1px solid var(--rule);padding-left:22px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas><div class="veil"></div><div id="flash"></div>
+<div class="wrap">
+<header>
+  <div class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="#38BDF8" stroke-width="2.2" aria-hidden="true"><circle cx="16" cy="16" r="4"/><circle cx="16" cy="16" r="9" stroke="#1D4ED8"/><path d="M2 16a14 14 0 0 1 28 0" stroke="#F8FAFC" stroke-dasharray="2 4"/></svg>Isobar</div>
+  <div class="live"><span><i class="dot"></i>Live from Open-Meteo</span><span id="clock"></span><span id="engine">Connecting…</span></div>
+</header>
+
+<section class="stage">
+  <div class="bulletin">
+    <div class="find">
+      <input id="q" type="text" autocomplete="off" placeholder="Search any city in the world" aria-label="Search city" role="combobox" aria-expanded="false" aria-controls="sugg">
+      <button id="geo" type="button" title="Use my location">Use my location</button>
+      <ul id="sugg" role="listbox"></ul>
+    </div>
+    <h1 class="city" id="city" aria-live="polite"></h1>
+    <p class="where" id="where"></p>
+    <div class="tempRow"><div class="temp"><span id="temp">--</span><sup>°C</sup></div>
+      <div class="cond"><b id="desc">Reading the sky</b><span id="feels"></span></div></div>
+    <dl class="vitals" id="vitals"></dl>
+  </div>
+  <aside class="baro">
+    <h2>Storm barometer</h2>
+    <svg class="dial" viewBox="0 0 300 175" role="img" aria-label="Storm risk dial">
+      <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#1D4ED8"/><stop offset="1" stop-color="#38BDF8"/></linearGradient></defs>
+      <path class="track" d="M20 150A130 130 0 0 1 280 150"/>
+      <path class="fill" id="fill" d="M20 150A130 130 0 0 1 280 150"/>
+      <g class="needle" id="needle"><line x1="150" y1="150" x2="150" y2="42" stroke="#F8FAFC" stroke-width="3" stroke-linecap="round"/><circle cx="150" cy="150" r="9" fill="#F8FAFC"/><circle cx="150" cy="150" r="3.5" fill="#0B1120"/></g>
+      <text x="20" y="172">Quiet</text><text x="280" y="172" text-anchor="end">Severe</text>
+    </svg>
+    <div class="score" id="score">0</div>
+    <div class="level" id="level">Reading</div>
+    <dl class="facts" id="facts"></dl>
+  </aside>
+</section>
+
+<section class="ribbon">
+  <div class="head"><h2 style="font:800 clamp(30px,3vw,44px)/1 var(--disp)">The next 24 hours</h2><p id="ribnote"></p></div>
+  <svg id="rib" viewBox="0 0 960 220" role="img" aria-label="Hourly rain probability, rainfall and gusts"></svg>
+  <div class="legend"><span><i style="background:var(--cyan)"></i>Rain chance</span><span><i style="background:var(--royal)"></i>Rainfall</span><span><i style="background:var(--ice)"></i>Gust speed</span></div>
+  <div id="tip"></div>
+</section>
+
+<section class="sect" id="desk">
+  <div class="ask">
+    <h2>Ask the desk</h2>
+    <p class="lede">A deep agent plans the job, pulls live data, hands the storm call to a specialist, then files a PDF you can publish.</p>
+    <textarea id="prompt" aria-label="Your question" placeholder="Will it storm in Karachi in the next few hours?"></textarea>
+    <div class="chips" id="chips"></div>
+    <button class="go" id="run">Run analysis</button>
+  </div>
+  <div class="out">
+    <div class="prog" id="prog"></div>
+    <div id="log"><p class="empty">Agent steps appear here as they happen.</p></div>
+    <article class="paper" id="paper" aria-live="polite"></article>
+  </div>
+</section>
+
+<section class="wire">
+  <h2 style="font:800 clamp(30px,3vw,44px)/1 var(--disp)">Filed reports</h2>
+  <ol id="wire"><li class="empty">No reports filed yet. Run an analysis to create the first one.</li></ol>
+</section>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+const $=s=>document.querySelector(s), esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let cur=null,clockTz=null;
+
+/* ---------- toast ---------- */
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),4200)}
+
+/* ---------- wind-driven flow field ---------- */
+const cv=$('#sky'),cx=cv.getContext('2d');let W,H,P=[],wind={dir:250,speed:12},mouse={x:-999,y:-999},T=0;
+function size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);cx.fillStyle='#0B1120';cx.fillRect(0,0,W,H);
+ const n=Math.min(1100,Math.floor(W*H/1700));P=Array.from({length:n},()=>({x:Math.random()*W,y:Math.random()*H,c:Math.random()}))}
+addEventListener('resize',size);addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
+function frame(){T++;cx.fillStyle='rgba(11,17,32,.085)';cx.fillRect(0,0,W,H);
+ const base=((wind.dir+180)-90)*Math.PI/180,sp=.7+Math.min(wind.speed,60)*.045;cx.lineWidth=1;
+ for(const p of P){const a=base+Math.sin(p.x*.0038+T*.0035)*1.1+Math.cos(p.y*.0046-T*.003)*1.1;let vx=Math.cos(a)*sp,vy=Math.sin(a)*sp;
+  const dx=p.x-mouse.x,dy=p.y-mouse.y,d2=dx*dx+dy*dy;if(d2<19600){const f=(1-Math.sqrt(d2)/140)*3;vx+=dx*f*.05;vy+=dy*f*.05}
+  cx.strokeStyle=p.c>.82?'rgba(248,250,252,.35)':p.c>.45?'rgba(56,189,248,.34)':'rgba(29,78,216,.5)';
+  cx.beginPath();cx.moveTo(p.x,p.y);p.x+=vx;p.y+=vy;cx.lineTo(p.x,p.y);cx.stroke();
+  if(p.x<-5||p.x>W+5||p.y<-5||p.y>H+5){p.x=Math.random()*W;p.y=Math.random()*H}}
+ if(!reduce)requestAnimationFrame(frame)}
+size();if(reduce){for(let i=0;i<160;i++)frame()}else frame();
+
+/* ---------- helpers ---------- */
+function countTo(el,to,dec=0,dur=1400){if(reduce){el.textContent=to.toFixed(dec);return}const from=parseFloat(el.dataset.v||0)||0;el.dataset.v=to;const t0=performance.now();
+ (function s(t){const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,4);el.textContent=(from+(to-from)*e).toFixed(dec);if(k<1)requestAnimationFrame(s)})(t0)}
+const hh=t=>t?t.slice(11,16):'--';
+const compass=d=>['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8];
+function tick(){if(!clockTz)return;try{$('#clock').textContent=new Intl.DateTimeFormat('en-GB',{timeZone:clockTz,weekday:'short',hour:'2-digit',minute:'2-digit'}).format(new Date())+' local'}catch{}}
+setInterval(tick,15000);
+
+/* ---------- render ---------- */
+function render(b){cur=b;const l=b.location,c=b.current,r=b.risk;
+ const name=l.name;const h1=$('#city');h1.innerHTML=[...name].map((ch,i)=>`<span style="--i:${i}">${ch===' '?'&nbsp;':esc(ch)}</span>`).join('');
+ $('#where').textContent=[l.admin1,l.country].filter(Boolean).join(', ')+`  ·  ${l.lat.toFixed(2)}, ${l.lon.toFixed(2)}  ·  updated ${hh(c.time)}`;
+ countTo($('#temp'),c.temp,1);$('#desc').textContent=c.desc;$('#feels').textContent=`Feels like ${c.feels}°C. ${c.is_day?'Daytime':'Night'}, ${c.cloud}% cloud.`;
+ const v=[['Wind',c.wind,'km/h '+compass(c.wind_dir)],['Gusts',c.gust,'km/h'],['Humidity',c.humidity,'%'],['Pressure',Math.round(c.pressure),'hPa'],['Rain now',c.precip,'mm']];
+ $('#vitals').innerHTML=v.map(x=>`<div><dt>${x[0]}</dt><dd>${x[1]}<small>${x[2]}</small></dd></div>`).join('');
+ wind={dir:c.wind_dir||250,speed:c.wind||10};clockTz=l.tz;tick();
+ /* dial */
+ const len=Math.PI*130;requestAnimationFrame(()=>{$('#fill').style.strokeDasharray=`${len*r.score/100} 500`;$('#needle').style.transform=`rotate(${-90+r.score*1.8}deg)`});
+ countTo($('#score'),r.score,0,1800);$('#level').textContent=r.level+(r.level==='Quiet'?' skies':' conditions');
+ const m=r.metrics,k=r.rain;
+ $('#facts').innerHTML=[['Instability (CAPE)',m.cape_jkg+' J/kg'],['Peak gust, 12 h',m.max_gust_kmh+' km/h'],['Pressure fall',m.pressure_drop_hpa+' hPa'],
+  ['Thunder hours',m.thunder_hours],['Rain, 12 h',m.rain_total_mm_12h+' mm'],['Rain window',k.starts?`${hh(k.starts)} to ${hh(k.ends)}`:(k.raining_now?'Now':'None expected')]].map(x=>`<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('');
+ ribbon(b.hourly);
+ if(r.score>=60&&!reduce){clearInterval(render.f);const fl=()=>{const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go')};fl();render.f=setInterval(()=>Math.random()>.4&&fl(),7000)}else clearInterval(render.f)}
+
+function ribbon(hs){const Wd=960,base=180,top=20,n=hs.length,bw=(Wd-20)/n,mx=Math.max(5,...hs.map(h=>h.precip)),gm=Math.max(40,...hs.map(h=>h.gust));let s='';
+ [0,50,100].forEach(g=>{const y=base-(base-top)*g/100;s+=`<line x1="0" x2="${Wd}" y1="${y}" y2="${y}" stroke="rgba(248,250,252,.12)"/><text x="0" y="${y-4}">${g}%</text>`});
+ hs.forEach((h,i)=>{const x=10+i*bw,ph=Math.max(2,(base-top)*h.prob/100),mh=(base-top)*Math.min(1,h.precip/mx)*.9,th=[95,96,99].includes(h.code);
+  s+=`<rect class="bar${th?' t':''}" style="--d:${i*35}ms" x="${x+3}" y="${base-ph}" width="${bw-6}" height="${ph}"/>`;
+  if(h.precip>0)s+=`<rect class="mm" style="--d:${i*35}ms" x="${x+bw/2-3}" y="${base-mh}" width="6" height="${mh}"/>`;
+  if(i%3===0)s+=`<text x="${x}" y="${base+20}">${hh(h.time)}</text>`});
+ s+=`<polyline class="gust" points="${hs.map((h,i)=>`${10+i*bw+bw/2},${base-(base-top)*h.gust/gm}`).join(' ')}"/>`;
+ hs.forEach((h,i)=>{s+=`<rect class="hit" data-i="${i}" x="${10+i*bw}" y="0" width="${bw}" height="${base+4}"/>`});
+ $('#rib').innerHTML=s;const mxp=Math.max(...hs.map(h=>h.prob));$('#ribnote').textContent=mxp>=50?`Rain chance peaks at ${mxp}% around ${hh(hs.find(h=>h.prob===mxp).time)}`:'No high rain chance in the next 24 hours';}
+$('#rib').addEventListener('pointermove',e=>{const r=e.target.closest('.hit');const tip=$('#tip');if(!r||!cur){tip.style.opacity=0;return}
+ const h=cur.hourly[r.dataset.i],box=$('.ribbon').getBoundingClientRect();tip.innerHTML=`<b>${hh(h.time)}</b> · ${esc(h.desc)}<br>${h.temp}°C · rain ${h.prob}% (${h.precip} mm) · gust ${Math.round(h.gust)} km/h`;
+ tip.style.opacity=1;tip.style.left=Math.min(e.clientX-box.left+14,box.width-250)+'px';tip.style.top=(e.clientY-box.top-70)+'px'});
+$('#rib').addEventListener('pointerleave',()=>$('#tip').style.opacity=0);
+
+/* ---------- loading weather ---------- */
+async function load(params){document.body.classList.add('busy');$('#desc').classList.add('skel');
+ try{const r=await fetch('/api/weather?'+new URLSearchParams(params));if(!r.ok)throw new Error((await r.json()).detail||'Request failed');render(await r.json())}
+ catch(e){toast(e.message)}finally{$('#desc').classList.remove('skel')}}
+
+/* autocomplete */
+let sd,items=[],sel=-1;const sg=$('#sugg'),qi=$('#q');
+function closeS(){sg.classList.remove('open');qi.setAttribute('aria-expanded','false');sel=-1}
+function pick(it){qi.value='';closeS();load({lat:it.lat,lon:it.lon,name:it.name,country:it.country});history.replaceState(null,'','#'+encodeURIComponent(it.name))}
+qi.addEventListener('input',()=>{clearTimeout(sd);const v=qi.value;if(v.trim().length<2)return closeS();sd=setTimeout(async()=>{try{items=await (await fetch('/api/suggest?q='+encodeURIComponent(v))).json();
+ sg.innerHTML=items.map((it,i)=>`<li role="option"><button type="button" data-i="${i}">${esc(it.name)}<small>${esc([it.admin1,it.country].filter(Boolean).join(', '))}</small></button></li>`).join('');
+ if(items.length){sg.classList.add('open');qi.setAttribute('aria-expanded','true')}else closeS()}catch{}},220)});
+sg.addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(items[b.dataset.i])});
+qi.addEventListener('keydown',e=>{const bs=[...sg.querySelectorAll('button')];
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;bs.forEach((b,i)=>b.classList.toggle('sel',i===sel))}
+ else if(e.key==='Enter'){e.preventDefault();if(sel>=0&&items[sel])pick(items[sel]);else if(qi.value.trim()){load({city:qi.value.trim()});qi.value='';closeS()}}
+ else if(e.key==='Escape')closeS()});
+document.addEventListener('click',e=>{if(!e.target.closest('.find'))closeS()});
+$('#geo').onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>load({lat:p.coords.latitude,lon:p.coords.longitude,name:'Your location'}),()=>toast('Location permission was denied. Search for a city instead.')):toast('Geolocation is not available in this browser.');
+
+/* ---------- agent desk ---------- */
+const CH=['Will it storm in Karachi in the next few hours?','Is rain coming to London tonight?','Storm risk for Miami today','How are conditions in Tokyo right now?'];
+$('#chips').innerHTML=CH.map(c=>`<button type="button">${esc(c)}</button>`).join('');
+$('#chips').onclick=e=>{if(e.target.tagName==='BUTTON'){$('#prompt').value=e.target.textContent;$('#prompt').focus()}};
+function md(s){let o='',ul=false;const inl=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+ for(const raw of s.split('\n')){const l=raw.trim();if(/^[-*] /.test(l)){if(!ul){o+='<ul>';ul=true}o+=`<li>${inl(l.slice(2))}</li>`;continue}if(ul){o+='</ul>';ul=false}if(!l)continue;
+  o+=l.startsWith('## ')?`<h3>${inl(l.slice(3))}</h3>`:l.startsWith('# ')?'':`<p>${inl(l)}</p>`}return o+(ul?'</ul>':'')}
+function logStep(ev){const L=$('#log');if(L.querySelector('.empty'))L.innerHTML='';const d=document.createElement('div');d.className=ev.kind||'';
+ d.innerHTML=`<b>${esc(ev.title)}</b>${ev.detail?`<span>${esc(ev.detail)}</span>`:''}`;L.appendChild(d);L.scrollTop=L.scrollHeight}
+$('#run').onclick=async()=>{const q=$('#prompt').value.trim();if(q.length<3)return toast('Ask a question that names a city.');
+ const btn=$('#run'),paper=$('#paper');btn.disabled=true;btn.textContent='Analysing…';$('#prog').classList.add('on');paper.classList.remove('on');$('#log').innerHTML='';
+ try{const res=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q})});
+  if(!res.ok||!res.body)throw new Error('The analysis service did not respond.');
+  const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
+  const handle=ev=>{if(ev.type==='step')logStep(ev);else if(ev.type==='error'){logStep({kind:'err',title:'Could not finish',detail:ev.message});toast(ev.message)}
+   else if(ev.type==='report'){logStep({kind:'tool',title:'Report filed',detail:ev.headline});
+    paper.innerHTML=`<h2 class="headline">${esc(ev.headline)}</h2>${md(ev.text)}<div class="foot"><span>Filed by the Isobar desk · ${ev.mode==='deep-agent'?'LangChain Deep Agent':'rule-based desk'} · storm risk ${ev.score}/100</span><a class="dl" href="${ev.url}" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 20h16"/></svg>Download PDF</a></div>`;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>paper.classList.add('on')));paper.scrollIntoView({behavior:'smooth',block:'nearest'});wire();}};
+  while(true){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);if(ln)try{handle(JSON.parse(ln))}catch{}}}
+ }catch(e){logStep({kind:'err',title:'Connection problem',detail:e.message});toast(e.message)}
+ finally{btn.disabled=false;btn.textContent='Run analysis';$('#prog').classList.remove('on')}};
+
+async function wire(){try{const rs=await (await fetch('/api/reports')).json();if(!rs.length)return;
+ $('#wire').innerHTML=rs.map(r=>`<li><span class="c">${esc(r.city)}</span><span class="h">${esc(r.headline)}</span><span class="lv">${esc(r.level)} · ${r.score}/100</span><a href="/api/reports/${r.id}/pdf" download>Download PDF</a></li>`).join('')}catch{}}
+
+/* ---------- boot ---------- */
+fetch('/api/status').then(r=>r.json()).then(s=>$('#engine').textContent=s.mode==='deep-agent'?`Deep agent · ${s.model}`:'Rule-based desk (add an LLM key for the deep agent)').catch(()=>$('#engine').textContent='Offline');
+wire();const h=decodeURIComponent(location.hash.slice(1));load({city:h||'Lahore'});
+setInterval(()=>cur&&load({lat:cur.location.lat,lon:cur.location.lon,name:cur.location.name,country:cur.location.country||''}),600000);
+</script>
+</body>
+</html>
